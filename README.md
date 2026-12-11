@@ -27,3 +27,4 @@ Press **Update Notes** to apply layout, count and color changes.
 ## Credits
 
 Original PC mod by TheBlackParrot. Released under the MIT License (see `LICENSE`).
+THIS WAS MADE BY AI
