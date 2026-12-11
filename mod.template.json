@@ -1,0 +1,16 @@
+{
+  "_QPVersion": "1.0.0",
+  "name": "MenuFloaters",
+  "id": "MenuFloaters",
+  "author": "TheBlackParrot (Quest port)",
+  "version": "${version}",
+  "packageId": "com.beatgames.beatsaber",
+  "packageVersion": "1.40.8_7379",
+  "description": "Floating notes in the main menu.",
+  "dependencies": [],
+  "modFiles": [],
+  "lateModFiles": ["libmenufloaters.so"],
+  "libraryFiles": [],
+  "fileCopies": [],
+  "copyExtensions": []
+}
