@@ -29,6 +29,9 @@
 #include "UnityEngine/Renderer.hpp"
 #include "UnityEngine/SpriteRenderer.hpp"
 #include "UnityEngine/Transform.hpp"
+#include "UnityEngine/Time.hpp"
+#include "UnityEngine/XR/XRNode.hpp"
+#include "GlobalNamespace/VRController.hpp"
 #include "UnityEngine/Vector3.hpp"
 
 using namespace UnityEngine;
@@ -41,7 +44,7 @@ static std::map<std::string, float> cfg = {
     {"enabled", 1}, {"count", 100}, {"hidePiles", 0}, {"sphere", 0},
     {"scaleX", 11}, {"scaleY", 3.5f}, {"scaleZ", 11}, {"radius", 9},
     {"minHeight", 0}, {"maxHeight", 1}, {"coalesce", 0.67f}, {"arrow", 0.1f},
-    {"forceColor", 0}, {"randomColor", 0}, {"r", 1}, {"g", 1}, {"b", 1}};
+    {"rgb", 0}, {"rgbSpeed", 0.2f}, {"rgbSpread", 1}, {"forceColor", 0}, {"randomColor", 0}, {"r", 1}, {"g", 1}, {"b", 1}};
 static const char* cfgDir = "/sdcard/ModData/com.beatgames.beatsaber/Mods/MenuFloaters";
 
 static void LoadCfg() {
@@ -162,6 +165,33 @@ static void Setup() {
     UpdateVisibility();
 }
 
+// ---- rgb ----
+static void UpdateRGB() {
+    if (!cfg["rgb"] || !container || !container->get_activeInHierarchy()) return;
+    if (Time::get_frameCount() % 3 != 0) return;
+    auto root = container->get_transform();
+    int total = root->get_childCount();
+    for (int i = 0; i < total; i++) {
+        auto note = root->GetChild(i);
+        if (note->get_childCount() == 0) continue;
+        auto body = note->GetChild(0);
+        float offset = cfg["rgbSpread"] ? (float) i / total : 0;
+        Color color = Color::HSVToRGB(std::fmod(Time::get_time() * cfg["rgbSpeed"] + offset, 1.0f), 1, 1);
+        auto renderer = body->GetComponent<Renderer*>();
+        if (renderer) renderer->get_material()->set_color(color);
+        auto glow = body->Find("NoteArrowGlow");
+        if (glow) {
+            auto sprite = glow->GetComponent<SpriteRenderer*>();
+            if (sprite) sprite->set_color(Color(color.r, color.g, color.b, 0.5f));
+        }
+    }
+}
+
+MAKE_HOOK_MATCH(ControllerUpdate, &GlobalNamespace::VRController::Update, void, GlobalNamespace::VRController* self) {
+    ControllerUpdate(self);
+    if (self->get_node().value__ == UnityEngine::XR::XRNode::RightHand.value__) UpdateRGB();
+}
+
 // ---- settings menu ----
 static void Toggle(Transform* parent, StringW label, std::string key) {
     BSML::Lite::CreateToggle(parent, label, cfg[key] != 0, [key](bool v) {
@@ -191,6 +221,12 @@ static void SettingsActivated(HMUI::ViewController* self, bool firstActivation, 
     Slider(p, "Max Spawn Height %", "maxHeight", 1, 0, 100, 100);
     Slider(p, "Center Coalesce %", "coalesce", 1, 0, 100, 100);
     Slider(p, "Arrow Note Chance %", "arrow", 1, 0, 100, 100);
+    BSML::Lite::CreateToggle(p, "RGB Mode", cfg["rgb"] != 0, [](bool v) {
+        cfg["rgb"] = v; SaveCfg();
+        if (!v) { SpawnNotes(); UpdateVisibility(); }  // restore normal colors
+    });
+    Slider(p, "RGB Speed %", "rgbSpeed", 5, 5, 100, 100);
+    Toggle(p, "RGB Rainbow Spread", "rgbSpread");
     Toggle(p, "Force Note Color", "forceColor");
     Toggle(p, "Use Random Color", "randomColor");
     BSML::Lite::CreateColorPicker(p, "Color", Color(cfg["r"], cfg["g"], cfg["b"], 1), [](Color c) {
@@ -215,4 +251,5 @@ extern "C" __attribute__((visibility("default"))) void late_load() {
     BSML::Init();
     BSML::Register::RegisterSettingsMenu("MenuFloaters", SettingsActivated, false);
     INSTALL_HOOK(logger, MainMenuHook);
+    INSTALL_HOOK(logger, ControllerUpdate);
 }
